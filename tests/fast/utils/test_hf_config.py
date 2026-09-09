@@ -147,3 +147,30 @@ class TestDeepseekV32Alias:
             f"{type(cfg).__name__} not registered with AutoModelForCausalLM — "
             f"AutoModelForCausalLM.from_config(cfg) will raise ValueError."
         )
+
+
+class TestQwen38Aliases:
+    @pytest.mark.parametrize("composite", [False, True])
+    def test_qwen38_fields_survive_checkpoint_roundtrip(self, tmp_path, composite):
+        from miles.utils.hf_config import load_hf_config
+
+        text_config = {
+            "model_type": "qwen4_exp_text",
+            "num_hidden_layers": 4,
+            "layer_types": ["linear_attention"] * 3 + ["full_attention"],
+            "hc_count": 4,
+            "hc_lowrank": 32,
+            "ple_ngram_size": 3,
+            "indexer_budget": 128,
+            "output_gate_type": "sigmoid",
+        }
+        config = {"model_type": "qwen4_exp", "text_config": text_config} if composite else text_config
+        _write_config_json(str(tmp_path), config)
+        loaded = load_hf_config(str(tmp_path), trust_remote_code=False)
+        loaded.save_pretrained(tmp_path / "roundtrip")
+        reloaded = load_hf_config(str(tmp_path / "roundtrip"), trust_remote_code=False)
+        assert reloaded.model_type == config["model_type"]
+        text = reloaded.text_config if composite else reloaded
+        for name, value in text_config.items():
+            if name != "model_type":
+                assert getattr(text, name) == value

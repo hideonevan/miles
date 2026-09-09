@@ -3,12 +3,25 @@ title: Qwen3.8-Flash-Next
 description: RL recipe for Qwen3.8-Flash-Next, the GDN + QSA hybrid MoE preview of the Qwen4 architecture, with hyper-connections and a host-resident PLE table.
 ---
 
-The complete Qwen3.8-Flash-Next RL implementation is open at the Miles pull request:
-[`radixark/miles#2777`](https://github.com/radixark/miles/pull/2777). It lands as a set of
-three: that branch, the SGLang
-[`sglang-miles-qwen38next`](https://github.com/sgl-project/sglang/tree/sglang-miles-qwen38next)
-branch, and [`radixark/Megatron-LM#89`](https://github.com/radixark/Megatron-LM/pull/89).
-The image in [section 3](#3-environment-setup) pins all three.
+This fork carries the Qwen3.8-Flash-Next implementation from
+[`radixark/miles#2799`](https://github.com/radixark/miles/pull/2799)
+(`19d2d870`), including the earlier
+[`#2777`](https://github.com/radixark/miles/pull/2777) work, on top of upstream
+`main` at `8d9826ea`. Text and image-conditioned launchers are included.
+
+The matching runtime also requires the SGLang `sglang-miles-qwen38next` branch
+and the Megatron-LM hyper-connection changes from
+[`radixark/Megatron-LM#89`](https://github.com/radixark/Megatron-LM/pull/89).
+See [the build instructions](../../../docker/README.agentspark-qwen38.md)
+for the pinned B300 / CUDA 13 candidate image. Its build and GPU validation
+remain pending; CPU tests do not establish training or numerical parity.
+
+The port retains upstream main's reloadable process-group implementation. The
+PR's additional backend-registration change was excluded: a CPU probe on
+PyTorch 2.11 found that re-registering a backend retained the original C++
+backend after reload. The PR also left dynamic Python forwarding in place.
+The candidate image's PyTorch 2.13 communication path still requires repeated
+rollout/training/offload cycles on GPUs, including gradient synchronization.
 
 ## 1. Model Introduction
 
@@ -78,17 +91,17 @@ and the `torch_dist` path. The launcher asserts the node shape, so a mismatched
 
 ## 3. Environment Setup
 
-Use the `docker.io/radixark/miles:qwen38next` image. It is the rolling
-[`radixark/miles:dev`](/developer/ci/02-docker-build) image with the three moving parts checked out at
-the versions this recipe was built against, and nothing else changed — every prebuilt wheel,
-TransformerEngine patch and version pin comes from `dev`. It is multi-arch, so the same tag
-serves GB300 (aarch64) and x86 nodes.
+Build this fork's candidate from the repository root:
 
-| Component | Pinned at |
-|---|---|
-| miles | [`#2777`](https://github.com/radixark/miles/pull/2777) `afd78afd` |
-| SGLang | [`sglang-miles-qwen38next`](https://github.com/sgl-project/sglang/tree/sglang-miles-qwen38next) `599d7403` |
-| Megatron-LM | [`#89`](https://github.com/radixark/Megatron-LM/pull/89) `e8f57451` |
+```bash
+bash docker/build-agentspark-qwen38.sh agentspark-miles:qwen38-main-m0
+```
+
+The recipe targets **linux/amd64 B300 with CUDA 13**. It installs the main-based
+Qwen3.8 code, SGLang `599d7403`, Megatron-LM `e8f57451`, and FlashQLA
+`7c7dfe16`; exact sources are recorded in `docker/agentspark-source-lock.json`.
+Code and weights may be mounted from a shared filesystem at runtime; building
+the image does not require the shared filesystem or model weights.
 
 ### 3.1 Download model + dataset
 
@@ -127,7 +140,7 @@ slice.
 
 ## 4. Launch
 
-The launcher assumes an **already-running ray cluster**: bring one up across the nodes,
+For multi-node training the launcher uses an **already-running ray cluster**: bring one up across the nodes,
 `export MILES_SCRIPT_EXTERNAL_RAY=1`, then run on the head node.
 
 Full model, 8 nodes × 4 GPUs:
@@ -147,6 +160,11 @@ python scripts/run_qwen3_8_next.py train \
   --model-name Qwen3.8-Flash-Next-4layer \
   --num-nodes 1 --num-gpus-per-node 8
 ```
+
+For the image-conditioned smoke test, add `--task geo3k`; place
+`geo3k_imgurl/train.parquet` under `--data-dir`. This selects the vision model
+provider, image inputs and the SGLang `sdpa` multimodal attention backend.
+The Qwen3.8 vision path currently requires context parallel size 1.
 
 Paths come from `--model-dir` (default `/root/models`), `--data-dir` (default
 `/root/datasets`), `--ckpt-dir` (default `/root/ckpt`) and `--megatron-path` (default
