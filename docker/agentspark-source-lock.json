@@ -1,0 +1,23 @@
+{
+  "status": "M0-build-candidate-not-built",
+  "miles": "a594400387d18833a0f625d837363c3ee19fcc73",
+  "megatron": "e8f574511105db3b58a61f90da178101d8ab2d45",
+  "sglang": "599d740312f97cfdba91a818dfec43037ab42fe8",
+  "mbridge": "89eb10887887bc74853f89a4de258c0702932a1c",
+  "flashqla": "7c7dfe16416ad21b1d03258189fc8d3b8460ae06",
+  "base_image": "lmsysorg/sglang:v0.5.18@sha256:9e148f5ac788e856a06166bd6347a831831eb9fcfab4d1770874823a7c29a1a1",
+  "platform": "linux/amd64",
+  "wheels_release_id": 375312154,
+  "wheels_release_tag": "cu130-torch213-x86_64",
+  "wheels_hash_file": "docker/agentspark-wheels-cu130-x86.sha256",
+  "full_checkpoint": "Supply model checkpoints at runtime; weights are not included in the image.",
+  "package_compatibility_pending": [
+    "FlashQLA metadata pins apache-tvm-ffi 0.1.9; upstream SGLang compatibility override retains 0.1.11. Runtime verification required.",
+    "Full dependency closure and CUDA/TE/FlashQLA/QSA GPU validation await user-built image.",
+    "The main-based port retains main's process-group implementation. Validate repeated offload/reload and gradient synchronization with the image's PyTorch 2.13 on GPUs."
+  ],
+  "miles_repo": "https://github.com/hideonevan/miles.git",
+  "upstream_main": "8d9826eacc8b5c279546f96711bb401b7f62c54c",
+  "qwen38_source_pr": "https://github.com/radixark/miles/pull/2799",
+  "qwen38_source_commit": "19d2d8705c7fcb3210c45aedc051605e6bb9ad44"
+}
